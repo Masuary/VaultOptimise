@@ -66,7 +66,7 @@ public class AIControl {
         }
 
         double undergroundCullY = ServerConfig.CONFIG_VALUES.UndergroundCullYLevel.get();
-        if (!isVault && undergroundCullY > 0 && mob.getY() < undergroundCullY && !isPlayerNearby(mob)) {
+        if (!isVault && undergroundCullY >= 0 && mob.getY() < undergroundCullY && !isPlayerNearby(mob)) {
             event.setCanceled(true);
             return;
         }
