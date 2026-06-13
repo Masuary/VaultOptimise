@@ -9,6 +9,7 @@
     "ChunkAccessMixin",
     "ChunkMapMixin",
     "MixinVaultPortalBlock",
+    "MixinVaultCrystalItem",
     "SavedDataMixin",
     "ServerChunkCacheMixin",
     "SpawnerActionMixin"

@@ -34,6 +34,9 @@ public class ServerConfig {
         public final ForgeConfigSpec.ConfigValue<String> webhookURL;
         public final ForgeConfigSpec.ConfigValue<Boolean> pingOnCrash;
         public final ForgeConfigSpec.ConfigValue<Boolean> extremeMode;
+        public final ForgeConfigSpec.BooleanValue manualVaultLock;
+        public final ForgeConfigSpec.BooleanValue tpsVaultGuard;
+        public final ForgeConfigSpec.DoubleValue tpsVaultGuardThreshold;
 
         Config(ForgeConfigSpec.Builder builder) {
             builder.push("Smooth Saving");
@@ -76,6 +79,17 @@ public class ServerConfig {
             pingOnCrash = builder.comment(" Whether to ping @everyone upon a crash (make your channel private..)")
                     .define("PingOnCrash", false);
 
+
+            builder.pop();
+            builder.push("Vault Lock");
+            manualVaultLock = builder.comment(" Prevent players from opening or entering vaults when /vaultoptimise lockvaults is enabled.")
+                    .define("manualVaultLock", false);
+
+            tpsVaultGuard = builder.comment(" Automatically prevent players from opening or entering vaults when server TPS is below tpsVaultGuardThreshold.")
+                    .define("tpsVaultGuard", false);
+
+            tpsVaultGuardThreshold = builder.comment(" Server TPS threshold for tpsVaultGuard. If current TPS is below this value, vault opening and entry are blocked.")
+                    .defineInRange("tpsVaultGuardThreshold", 16.0, 1.0, 20.0);
 
             builder.pop();
             builder.push("Other");

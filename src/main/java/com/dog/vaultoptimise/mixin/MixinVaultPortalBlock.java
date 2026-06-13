@@ -1,13 +1,10 @@
 package com.dog.vaultoptimise.mixin;
 
 
-import com.dog.vaultoptimise.commands.MainCommand;
-import com.dog.vaultoptimise.config.ServerConfig;
+import com.dog.vaultoptimise.util.VaultLockManager;
 import iskallia.vault.block.VaultPortalBlock;
+import iskallia.vault.block.entity.VaultPortalTileEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.ChatType;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -18,15 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-
 @Mixin(value = VaultPortalBlock.class)
 public class MixinVaultPortalBlock {
-
-    private static final Map<UUID, Long> lastVaultLockedMsgTime = new ConcurrentHashMap<>();
-    private static final long MESSAGE_INTERVAL_MS = 5000;
 
     @Inject(method = "entityInside", at = @At("HEAD"), cancellable = true)
     private void onEntityInside(BlockState state, Level level, BlockPos pos, Entity entity, CallbackInfo ci) {
@@ -36,27 +26,24 @@ public class MixinVaultPortalBlock {
             return;
         }
 
-        ServerPlayer serverPlayer = (ServerPlayer) player;
-        String playerName = player.getName().getString();
-        Component waitMessage;
-
-        if (MainCommand.vaultsLocked) {
-            long now = System.currentTimeMillis();
-            UUID playerUUID = player.getUUID();
-            long lastSent = lastVaultLockedMsgTime.getOrDefault(playerUUID, 0L);
-
-            if (now - lastSent >= MESSAGE_INTERVAL_MS) {
-                lastVaultLockedMsgTime.put(playerUUID, now);
-                com.dog.vaultoptimise.VaultOptimise.LOGGER.warn("Denying vault entry for {} - vaults are locked!", playerName);
-                waitMessage = Component.nullToEmpty("Vaults are currently locked, you may not enter at this time.")
-                        .copy().withStyle(style -> style.withColor(TextColor.fromRgb(0xAAAAAA)));
-                serverPlayer.sendMessage(waitMessage, ChatType.GAME_INFO, playerUUID);
-                serverPlayer.sendMessage(waitMessage, ChatType.CHAT, playerUUID);
+        if (player instanceof ServerPlayer serverPlayer && VaultLockManager.isVaultAccessBlocked(level)) {
+            if (isExistingVaultPortal(level, pos)) {
+                return;
             }
 
-            player.setPortalCooldown();
+            VaultLockManager.notifyBlocked(serverPlayer, level.getServer(), false);
+            serverPlayer.setPortalCooldown();
             ci.cancel();
-            return;
         }
+    }
+
+    private static boolean isExistingVaultPortal(Level level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof VaultPortalTileEntity portal)) {
+            return false;
+        }
+
+        return portal.getData()
+                .map(data -> data.getProperties().getVaultId() != null)
+                .orElse(false);
     }
 }
