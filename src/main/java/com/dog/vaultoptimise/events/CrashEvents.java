@@ -11,6 +11,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -39,12 +40,13 @@ public class CrashEvents {
             boolean isCrash = event.getServer().isRunning();
             if (isCrash) {
                 if (ServerConfig.CONFIG_VALUES.pingOnCrash.get()) {
-                    sendDiscordMessage("@everyone", WEBHOOK_URL);
+                    sendDiscordMessage(ServerConfig.CONFIG_VALUES.pingMention.get(), WEBHOOK_URL);
                 }
-                sendDiscordMessage("Server crash detected.", WEBHOOK_URL);
+                String serverName = ServerConfig.CONFIG_VALUES.crashServerName.get().trim();
+                sendDiscordMessage(serverName.isEmpty() ? "Server crash detected." : "Server crash detected on " + serverName + ".", WEBHOOK_URL);
                 File crashReport = getLatestCrashReport();
-                if (crashReport.exists()) {
-                    sendDiscordFile("Crash report attached.", crashReport, WEBHOOK_URL);
+                if (crashReport != null && crashReport.exists()) {
+                    sendDiscordFile(serverName.isEmpty() ? "Crash report attached." : "Crash report for " + serverName + " attached.", crashReport, WEBHOOK_URL);
                 } else {
                     sendDiscordMessage("Crash report file not found", WEBHOOK_URL);
                 }
@@ -59,6 +61,10 @@ public class CrashEvents {
     }
 
 
+    private static String escapeJson(String text) {
+        return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
+    }
+
     public static void sendDiscordMessage(String message, String webhookUrl) {
         try {
             URL url = new URL(webhookUrl);
@@ -66,10 +72,10 @@ public class CrashEvents {
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setDoOutput(true);
-            String jsonPayload = "{\"content\":\"" + message + "\"}";
+            String jsonPayload = "{\"content\":\"" + escapeJson(message) + "\"}";
 
             try (OutputStream os = connection.getOutputStream()) {
-                os.write(jsonPayload.getBytes());
+                os.write(jsonPayload.getBytes(StandardCharsets.UTF_8));
                 os.flush();
             }
 

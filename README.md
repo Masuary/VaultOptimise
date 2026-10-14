@@ -146,7 +146,11 @@ Relevant config:
 ```toml
 webhookURL = ""
 PingOnCrash = false
+PingMention = "@everyone"
+ServerName = ""
 ```
+
+`PingMention` is sent before the alert when `PingOnCrash` is true. Use `<@USER_ID>` to ping one user or `<@&ROLE_ID>` for a role. Set `ServerName` to name the server in the alert, for example "Server crash detected on MAIN.", when several servers share one webhook.
 
 ### Safe Pterodactyl Shutdown
 

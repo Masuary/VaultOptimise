@@ -33,6 +33,8 @@ public class ServerConfig {
         public final ForgeConfigSpec.ConfigValue<List<String>> ExemptUsernames;
         public final ForgeConfigSpec.ConfigValue<String> webhookURL;
         public final ForgeConfigSpec.ConfigValue<Boolean> pingOnCrash;
+        public final ForgeConfigSpec.ConfigValue<String> pingMention;
+        public final ForgeConfigSpec.ConfigValue<String> crashServerName;
         public final ForgeConfigSpec.ConfigValue<Boolean> extremeMode;
         public final ForgeConfigSpec.BooleanValue manualVaultLock;
         public final ForgeConfigSpec.BooleanValue tpsVaultGuard;
@@ -76,8 +78,14 @@ public class ServerConfig {
             webhookURL = builder.comment(" Paste a Discord Webhook URL in order to enable crash detection. Logs will be sent directly to discord.")
                     .define("webhookURL", "");
 
-            pingOnCrash = builder.comment(" Whether to ping @everyone upon a crash (make your channel private..)")
+            pingOnCrash = builder.comment(" Whether to send PingMention upon a crash (make your channel private..)")
                     .define("PingOnCrash", false);
+
+            pingMention = builder.comment(" Mention sent when PingOnCrash is true. Use <@USER_ID> for one user, <@&ROLE_ID> for a role, or @everyone.")
+                    .define("PingMention", "@everyone");
+
+            crashServerName = builder.comment(" Optional server name included in crash alerts, so servers sharing a webhook can be told apart. Leave empty to omit.")
+                    .define("ServerName", "");
 
 
             builder.pop();
