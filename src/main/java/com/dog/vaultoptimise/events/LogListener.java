@@ -5,6 +5,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.config.Property;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -25,7 +26,7 @@ public class LogListener extends AbstractAppender {
     });
 
     public LogListener() {
-        super("VaultOptimiseLogListener", null, null);
+        super("VaultOptimiseLogListener", null, null, true, Property.EMPTY_ARRAY);
     }
 
     @Override

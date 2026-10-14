@@ -15,10 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CakeCrystalObjective.class)
 public class CakeCrystalObjectiveMixin {
 
-    @Shadow
+    @Shadow(remap = false)
     protected IntRoll target;
 
-    @Shadow
+    @Shadow(remap = false)
     private float objectiveProbability;
 
     /**

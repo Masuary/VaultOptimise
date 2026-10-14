@@ -40,7 +40,7 @@ public abstract class ChunkMapMixin {
 
     @Redirect(
             method = {"processUnloads"},
-            at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap;values()Lit/unimi/dsi/fastutil/objects/ObjectCollection;")
+            at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap;values()Lit/unimi/dsi/fastutil/objects/ObjectCollection;", remap = false)
     )
 /**
  * Redirects the original call to Long2ObjectLinkedOpenHashMap.values() in the processUnloads method
