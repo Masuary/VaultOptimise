@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -19,6 +20,8 @@ import org.slf4j.Logger;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.RuntimeMXBean;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Random;
 
 @Mod("vaultoptimise")
@@ -40,7 +43,7 @@ public class VaultOptimise {
 
         // Commands and config
         MinecraftForge.EVENT_BUS.register(this);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ServerConfig.CONFIG);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ServerConfig.CONFIG, "vaultoptimise-common.toml");
     }
 
     private void setup(final FMLCommonSetupEvent event) {
@@ -48,6 +51,10 @@ public class VaultOptimise {
     }
 
     private void onServerStart(ServerStartingEvent event) {
+        Path legacyServerConfig = event.getServer().getWorldPath(LevelResource.ROOT).resolve("serverconfig/vaultoptimise-server.toml").toAbsolutePath().normalize();
+        if (Files.exists(legacyServerConfig)) {
+            throw new IllegalStateException("Legacy SERVER config " + legacyServerConfig + " is no longer read. Move its values into config/vaultoptimise-common.toml and delete the legacy file (Forge sends SERVER configs to every client).");
+        }
         logInfo("Loading Events!");
 
         if (CrashEvents.isValidWebhookURL(ServerConfig.CONFIG_VALUES.webhookURL.get())) {
