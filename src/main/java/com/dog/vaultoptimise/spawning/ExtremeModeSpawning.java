@@ -13,8 +13,8 @@ import org.slf4j.Logger;
 
 /**
  * Extreme mode: natural mob spawning only during a short wave at the start of each night. Runs on the server
- * thread from the server tick; the doMobSpawning value it found is restored when the mode is switched off and
- * when the server stops.
+ * thread from the server tick. While it is active doMobSpawning is false outside the waves; switching it off or
+ * stopping the server sets doMobSpawning back to true, so a server without extreme mode spawns normally.
  */
 public final class ExtremeModeSpawning {
 
@@ -23,20 +23,16 @@ public final class ExtremeModeSpawning {
     private static final int SPAWN_WINDOW_TICKS = 5 * 20;
 
     private static boolean started = false;
-    private static boolean active = true;
+    private static boolean active = false;
     private static NightSpawnTrigger nightTrigger = new NightSpawnTrigger();
     private static int spawnWindowEndTick = -1;
-    private static Boolean ruleValueBeforeExtremeMode = null;
 
     private ExtremeModeSpawning() {
     }
 
-    public static void start() {
+    public static void start(MinecraftServer server) {
         started = true;
-        active = true;
-        nightTrigger = new NightSpawnTrigger();
-        spawnWindowEndTick = -1;
-        ruleValueBeforeExtremeMode = null;
+        activate(server);
     }
 
     public static boolean isStarted() {
@@ -44,9 +40,10 @@ public final class ExtremeModeSpawning {
     }
 
     public static boolean toggleActive(MinecraftServer server) {
-        active = !active;
-        if (!active) {
-            restoreGameRule(server);
+        if (active) {
+            deactivate(server);
+        } else {
+            activate(server);
         }
         return active;
     }
@@ -76,23 +73,26 @@ public final class ExtremeModeSpawning {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
-        restoreGameRule(event.getServer());
+        deactivate(event.getServer());
         started = false;
     }
 
-    private static void setMobSpawning(MinecraftServer server, boolean enabled) {
-        GameRules.BooleanValue rule = server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING);
-        if (ruleValueBeforeExtremeMode == null) {
-            ruleValueBeforeExtremeMode = rule.get();
-        }
-        rule.set(enabled, server);
+    private static void activate(MinecraftServer server) {
+        active = true;
+        nightTrigger = new NightSpawnTrigger();
+        spawnWindowEndTick = -1;
+        setMobSpawning(server, false);
     }
 
-    private static void restoreGameRule(MinecraftServer server) {
+    private static void deactivate(MinecraftServer server) {
+        if (!active) return;
+        active = false;
         spawnWindowEndTick = -1;
-        if (ruleValueBeforeExtremeMode == null) return;
-        server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(ruleValueBeforeExtremeMode, server);
-        LOGGER.info("Restored doMobSpawning to {}", ruleValueBeforeExtremeMode);
-        ruleValueBeforeExtremeMode = null;
+        setMobSpawning(server, true);
+        LOGGER.info("Extreme mode off: doMobSpawning set back to true");
+    }
+
+    private static void setMobSpawning(MinecraftServer server, boolean enabled) {
+        server.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(enabled, server);
     }
 }

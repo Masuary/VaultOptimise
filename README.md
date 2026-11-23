@@ -61,7 +61,7 @@ aiControlExcludedEntities = ["taterzens:npc", "yungscavebiomes:sand_snapper"]
 
 For larger servers, VaultOptimise can limit natural mob spawning to a 5-second wave at the start of each night.
 
-This is intended for servers where constant natural mob spawning is a major MSPT cost. It runs from the server tick, and the `doMobSpawning` value it found is restored when it is switched off with `/vaultoptimise lag extrememode` and when the server stops.
+This is intended for servers where constant natural mob spawning is a major MSPT cost. It runs from the server tick and keeps `doMobSpawning` false between waves while it is active; switching it off with `/vaultoptimise lag extrememode` or stopping the server sets `doMobSpawning` back to true.
 
 Relevant config:
 

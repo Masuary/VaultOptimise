@@ -2,6 +2,7 @@ package com.dog.vaultoptimise.ai;
 
 import com.dog.vaultoptimise.config.CommonConfig;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ambient.Bat;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
+import net.minecraftforge.event.entity.living.LivingConversionEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingSpawnEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -111,6 +113,13 @@ public final class MobAiControl {
             case RELEASE -> MobAiData.release(mob);
             case NONE -> {
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingConversion(LivingConversionEvent.Post event) {
+        if (event.getEntityLiving() instanceof Mob from && event.getOutcome() instanceof Mob to && !from.level.isClientSide) {
+            MobAiData.copySuppression(from, to);
         }
     }
 

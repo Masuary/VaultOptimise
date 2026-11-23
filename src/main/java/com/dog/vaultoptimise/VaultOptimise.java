@@ -56,7 +56,7 @@ public class VaultOptimise {
         }
 
         if (config.extremeMode.get()) {
-            ExtremeModeSpawning.start();
+            ExtremeModeSpawning.start(event.getServer());
             MinecraftForge.EVENT_BUS.register(ExtremeModeSpawning.class);
             LOGGER.info("Extreme Mob Control started");
         }
