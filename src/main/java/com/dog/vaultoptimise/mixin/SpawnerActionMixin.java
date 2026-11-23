@@ -1,9 +1,9 @@
 package com.dog.vaultoptimise.mixin;
 
+import com.dog.vaultoptimise.ai.MobAiControl;
 import iskallia.ispawner.world.spawner.SpawnerAction;
 import iskallia.ispawner.world.spawner.SpawnerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 @Mixin(SpawnerAction.class)
 public class SpawnerActionMixin {
@@ -21,15 +22,11 @@ public class SpawnerActionMixin {
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntityWithPassengers(Lnet/minecraft/world/entity/Entity;)V",
                     shift = At.Shift.BEFORE),
-            locals = org.spongepowered.asm.mixin.injection.callback.LocalCapture.CAPTURE_FAILHARD)
-    private void injectSpawnerNBT(Level world, ItemStack stack, SpawnerContext context, CallbackInfoReturnable<Boolean> cir, BlockState state, EntityType type, BlockPos pos, Entity entity) {
-        if (entity != null) {
-            boolean isVault = entity.getLevel().dimension().location().getPath().contains("vault");
-            if (!isVault) {
-                CompoundTag nbt = entity.getPersistentData();
-                nbt.putBoolean("spawner", true);
-            }
+            locals = LocalCapture.CAPTURE_FAILHARD)
+    private void vaultOptimise$markSpawnerMob(Level world, ItemStack stack, SpawnerContext context, CallbackInfoReturnable<Boolean> cir,
+                                              BlockState state, EntityType<?> type, BlockPos pos, Entity entity) {
+        if (entity != null && !MobAiControl.isVaultDimension(entity.getLevel())) {
+            entity.getPersistentData().putBoolean(MobAiControl.SPAWNER_KEY, true);
         }
     }
-
 }

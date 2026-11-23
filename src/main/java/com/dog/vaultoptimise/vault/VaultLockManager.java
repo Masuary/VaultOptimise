@@ -1,7 +1,7 @@
-package com.dog.vaultoptimise.util;
+package com.dog.vaultoptimise.vault;
 
-import com.dog.vaultoptimise.VaultOptimise;
-import com.dog.vaultoptimise.config.ServerConfig;
+import com.dog.vaultoptimise.config.CommonConfig;
+import com.mojang.logging.LogUtils;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.fml.ModList;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.lang.reflect.Method;
 import java.util.Locale;
@@ -18,6 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class VaultLockManager {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String SPARK_MOD_ID = "spark";
     private static final String SPARK_CLASS = "me.lucko.spark.api.Spark";
     private static final String SPARK_PROVIDER_CLASS = "me.lucko.spark.api.SparkProvider";
@@ -42,25 +44,25 @@ public final class VaultLockManager {
     }
 
     public static boolean isManualVaultLockEnabled() {
-        return ServerConfig.CONFIG_VALUES.manualVaultLock.get();
+        return CommonConfig.VALUES.manualVaultLock.get();
     }
 
     public static void setManualVaultLockEnabled(boolean enabled) {
-        ServerConfig.CONFIG_VALUES.manualVaultLock.set(enabled);
-        ServerConfig.CONFIG_VALUES.manualVaultLock.save();
+        CommonConfig.VALUES.manualVaultLock.set(enabled);
+        CommonConfig.VALUES.manualVaultLock.save();
     }
 
     public static boolean isTpsVaultGuardEnabled() {
-        return ServerConfig.CONFIG_VALUES.tpsVaultGuard.get();
+        return CommonConfig.VALUES.tpsVaultGuard.get();
     }
 
     public static void setTpsVaultGuardEnabled(boolean enabled) {
-        ServerConfig.CONFIG_VALUES.tpsVaultGuard.set(enabled);
-        ServerConfig.CONFIG_VALUES.tpsVaultGuard.save();
+        CommonConfig.VALUES.tpsVaultGuard.set(enabled);
+        CommonConfig.VALUES.tpsVaultGuard.save();
     }
 
     public static double getTpsVaultGuardThreshold() {
-        return ServerConfig.CONFIG_VALUES.tpsVaultGuardThreshold.get();
+        return CommonConfig.VALUES.tpsVaultGuardThreshold.get();
     }
 
     public static TpsSnapshot getCurrentTpsSnapshot(@Nullable MinecraftServer server) {
@@ -73,8 +75,8 @@ public final class VaultLockManager {
     }
 
     public static void setTpsVaultGuardThreshold(double threshold) {
-        ServerConfig.CONFIG_VALUES.tpsVaultGuardThreshold.set(threshold);
-        ServerConfig.CONFIG_VALUES.tpsVaultGuardThreshold.save();
+        CommonConfig.VALUES.tpsVaultGuardThreshold.set(threshold);
+        CommonConfig.VALUES.tpsVaultGuardThreshold.save();
     }
 
     public static boolean isVaultAccessBlocked(Level level) {
@@ -91,10 +93,6 @@ public final class VaultLockManager {
         }
 
         return BlockReason.NONE;
-    }
-
-    public static double getCurrentTps(@Nullable MinecraftServer server) {
-        return getCurrentTpsSnapshot(server).tps();
     }
 
     private static TpsSnapshot getSparkTpsSnapshot() {
@@ -120,13 +118,13 @@ public final class VaultLockManager {
             }
 
             if (!loggedSparkAvailable) {
-                VaultOptimise.LOGGER.info("Using Spark {} TPS for vault TPS guard", TPS_WINDOW);
+                LOGGER.info("Using Spark {} TPS for vault TPS guard", TPS_WINDOW);
                 loggedSparkAvailable = true;
             }
             return new TpsSnapshot(Math.min(tps, 20.0D), "spark");
         } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
             if (!loggedSparkFailure) {
-                VaultOptimise.LOGGER.warn("Spark is installed but TPS metrics are unavailable; falling back to Minecraft tick time: {}",
+                LOGGER.warn("Spark is installed but TPS metrics are unavailable; falling back to Minecraft tick time: {}",
                         exception.getMessage());
                 loggedSparkFailure = true;
             }
@@ -187,7 +185,7 @@ public final class VaultLockManager {
         player.sendMessage(message, ChatType.GAME_INFO, playerUuid);
         player.sendMessage(message, ChatType.CHAT, playerUuid);
 
-        VaultOptimise.LOGGER.warn(
+        LOGGER.warn(
                 "Denying vault {} for {} - {}",
                 openingPortal ? "opening" : "entry",
                 player.getName().getString(),

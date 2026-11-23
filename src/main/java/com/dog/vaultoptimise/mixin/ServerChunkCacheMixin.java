@@ -1,29 +1,31 @@
 package com.dog.vaultoptimise.mixin;
 
-import com.dog.vaultoptimise.config.ServerConfig;
+import com.dog.vaultoptimise.config.CommonConfig;
+import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerChunkCache;
+import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import static com.dog.vaultoptimise.VaultOptimise.LOGGER;
-
-@Mixin({ServerChunkCache.class})
+@Mixin(ServerChunkCache.class)
 public class ServerChunkCacheMixin {
+
+    @Unique
+    private static final Logger vaultOptimise$LOGGER = LogUtils.getLogger();
 
     @Inject(method = "save", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerChunkCache;runDistanceManagerUpdates()Z",
             shift = At.Shift.AFTER), cancellable = true)
-    public void onSaveAllChunks(boolean force, CallbackInfo ci) {
+    private void vaultOptimise$skipUnforcedChunkSave(boolean force, CallbackInfo ci) {
         if (force) {
             return;
         }
-
         ci.cancel();
-
-        if (ServerConfig.CONFIG_VALUES.debugLogging.get()) {
-            LOGGER.info("A triggered chunk save has been canceled.");
+        if (CommonConfig.VALUES.debugLogging.get()) {
+            vaultOptimise$LOGGER.info("A triggered chunk save has been canceled.");
         }
     }
 }
