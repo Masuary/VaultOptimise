@@ -6,6 +6,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
@@ -44,8 +45,14 @@ public final class ExcludedEntityTypes {
     public static void warnAboutUnknownIds() {
         refreshIfConfigChanged();
         for (String id : exclusions.entityTypeIds()) {
-            if (!ForgeRegistries.ENTITIES.containsKey(new ResourceLocation(id))) {
-                LOGGER.warn("AI control exclusion '{}' is not a registered entity type (mod not installed?)", id);
+            ResourceLocation entityTypeId = new ResourceLocation(id);
+            if (ForgeRegistries.ENTITIES.containsKey(entityTypeId)) {
+                continue;
+            }
+            if (ModList.get().isLoaded(entityTypeId.getNamespace())) {
+                LOGGER.warn("AI control exclusion '{}' is not a registered entity type", id);
+            } else {
+                LOGGER.debug("AI control exclusion '{}' skipped: mod '{}' is not installed", id, entityTypeId.getNamespace());
             }
         }
     }
