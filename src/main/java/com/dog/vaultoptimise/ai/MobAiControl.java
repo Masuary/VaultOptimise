@@ -3,10 +3,13 @@ package com.dog.vaultoptimise.ai;
 import com.dog.vaultoptimise.config.CommonConfig;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -16,10 +19,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public final class MobAiControl {
 
-    public static final String SPAWN_REASON_KEY = "CustomSpawnReason";
-    public static final String SPAWNER_KEY = "spawner";
     private static final int CHECK_INTERVAL_TICKS = 100;
     private static final double VAULT_VERTICAL_RADIUS = 50.0;
+    private static final String VAULT_SPAWN_REASON = "VAULT";
+    private static final String SPAWNER_SPAWN_REASON = "SPAWNER";
 
     private MobAiControl() {
     }
@@ -30,71 +33,93 @@ public final class MobAiControl {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onNaturalSpawnCheck(LivingSpawnEvent.CheckSpawn event) {
-        if (!(event.getEntity() instanceof PathfinderMob mob) || isIgnored(mob)) return;
-        if (isVaultDimension(mob.getLevel()) || !mob.isAlive()) return;
+        if (!(event.getEntity() instanceof PathfinderMob mob) || mob.level.isClientSide) return;
+        if (isVaultDimension(mob.getLevel()) || !mob.isAlive() || ExcludedEntityTypes.isExcluded(mob.getType())) return;
         mob.setCanPickUpLoot(false);
-        mob.getPersistentData().putString(SPAWN_REASON_KEY, mob.getClass().getSimpleName());
+        mob.getPersistentData().putString(MobAiData.SPAWN_REASON_KEY, mob.getClass().getSimpleName());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onEntityJoinWorld(EntityJoinWorldEvent event) {
+        if (event.getWorld().isClientSide) return;
         if (event.getEntity() instanceof Bat) {
             event.setCanceled(true);
             return;
         }
-        if (!(event.getEntity() instanceof PathfinderMob mob) || isIgnored(mob)) return;
+        if (!(event.getEntity() instanceof PathfinderMob mob)) return;
+
+        MobAiData.migrateLegacyKeys(mob);
+        if (ExcludedEntityTypes.isExcluded(mob.getType())) {
+            if (MobAiData.isSuppressed(mob)) {
+                MobAiData.release(mob);
+            }
+            return;
+        }
 
         CompoundTag persistentData = mob.getPersistentData();
         boolean isVault = isVaultDimension(mob.getLevel());
-
-        if (!isVault && persistentData.contains(SPAWNER_KEY)) {
-            persistentData.putString(SPAWN_REASON_KEY, "SPAWNER");
+        if (!isVault && MobAiData.isSpawnerMob(mob)) {
+            persistentData.putString(MobAiData.SPAWN_REASON_KEY, SPAWNER_SPAWN_REASON);
             removeGoals(mob);
             return;
         }
 
-        double undergroundCullY = CommonConfig.VALUES.undergroundCullYLevel.get();
-        if (!isVault && undergroundCullY >= 0 && mob.getY() < undergroundCullY && !isPlayerNearby(mob)) {
+        if (shouldCullUnderground(mob, isVault, event.loadedFromDisk())) {
             event.setCanceled(true);
             return;
         }
 
         if (!isVault) return;
         mob.setCanPickUpLoot(false);
-        if (!persistentData.contains(SPAWN_REASON_KEY)) {
-            persistentData.putString(SPAWN_REASON_KEY, "VAULT");
+        if (!persistentData.contains(MobAiData.SPAWN_REASON_KEY)) {
+            persistentData.putString(MobAiData.SPAWN_REASON_KEY, VAULT_SPAWN_REASON);
         }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onEntityTeleport(EntityTeleportEvent event) {
         if (event.getEntity() instanceof EnderMan enderMan
+                && !enderMan.level.isClientSide
                 && !isVaultDimension(enderMan.getLevel())
-                && enderMan.getPersistentData().contains(SPAWNER_KEY)) {
+                && MobAiData.isSpawnerMob(enderMan)) {
             event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
     public static void onLivingUpdate(LivingEvent.LivingUpdateEvent event) {
-        if (!(event.getEntity() instanceof PathfinderMob mob) || isIgnored(mob)) return;
+        if (!(event.getEntity() instanceof PathfinderMob mob) || mob.level.isClientSide) return;
 
-        CompoundTag persistentData = mob.getPersistentData();
         boolean isVault = isVaultDimension(mob.getLevel());
-        if (!isVault && persistentData.contains(SPAWNER_KEY)) {
-            removeGoals(mob);
+        if (!isVault && MobAiData.isSpawnerMob(mob)) {
+            if (!ExcludedEntityTypes.isExcluded(mob.getType())) {
+                removeGoals(mob);
+            }
             return;
         }
-
         if (mob.tickCount % CHECK_INTERVAL_TICKS != 0) return;
 
-        if (!persistentData.contains(SPAWN_REASON_KEY)) {
-            persistentData.putString(SPAWN_REASON_KEY, isVault ? "VAULT" : mob.getClass().getSimpleName());
+        boolean excluded = ExcludedEntityTypes.isExcluded(mob.getType());
+        CompoundTag persistentData = mob.getPersistentData();
+        if (!excluded && !persistentData.contains(MobAiData.SPAWN_REASON_KEY)) {
+            persistentData.putString(MobAiData.SPAWN_REASON_KEY, isVault ? VAULT_SPAWN_REASON : mob.getClass().getSimpleName());
         }
-        mob.setNoAi(!isPlayerNearby(mob));
+        boolean suppressed = MobAiData.isSuppressed(mob);
+        boolean playerNearby = !excluded && (suppressed || !mob.isNoAi()) && isPlayerNearby(mob);
+        switch (AiSuppression.decide(excluded, mob.isNoAi(), suppressed, playerNearby)) {
+            case FREEZE -> MobAiData.freeze(mob);
+            case RELEASE -> MobAiData.release(mob);
+            case NONE -> {
+            }
+        }
     }
 
-    private static boolean isPlayerNearby(PathfinderMob mob) {
+    @SubscribeEvent
+    public static void onTagsUpdated(TagsUpdatedEvent event) {
+        ExcludedEntityTypes.clearTagCache();
+    }
+
+    public static boolean isPlayerNearby(PathfinderMob mob) {
         boolean isVault = isVaultDimension(mob.getLevel());
         double horizontalRadius = isVault ? CommonConfig.VALUES.vaultActivationRadius.get() : CommonConfig.VALUES.activationRadius.get();
         double radiusSquared = horizontalRadius * horizontalRadius;
@@ -107,8 +132,15 @@ public final class MobAiControl {
         return mob.fallDistance > 0;
     }
 
-    private static boolean isIgnored(PathfinderMob mob) {
-        return mob.getClass().getSimpleName().contains("SandSnapper");
+    private static boolean shouldCullUnderground(PathfinderMob mob, boolean isVault, boolean loadedFromDisk) {
+        double cullYLevel = CommonConfig.VALUES.undergroundCullYLevel.get();
+        if (cullYLevel < 0 || isVault || loadedFromDisk || mob.getY() >= cullYLevel) {
+            return false;
+        }
+        boolean tamed = mob instanceof TamableAnimal tamable && tamable.isTame()
+                || mob instanceof AbstractHorse horse && horse.isTamed();
+        return UndergroundCullRule.shouldCull(cullYLevel, new UndergroundCullRule.MobFacts(
+                mob.getY(), false, false, tamed, mob.hasCustomName(), mob.isPersistenceRequired(), isPlayerNearby(mob)));
     }
 
     private static void removeGoals(PathfinderMob mob) {

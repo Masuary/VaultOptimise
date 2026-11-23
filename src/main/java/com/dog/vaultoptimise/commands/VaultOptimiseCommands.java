@@ -1,6 +1,8 @@
 package com.dog.vaultoptimise.commands;
 
+import com.dog.vaultoptimise.ai.ExcludedEntityTypes;
 import com.dog.vaultoptimise.ai.MobAiControl;
+import com.dog.vaultoptimise.ai.MobAiData;
 import com.dog.vaultoptimise.config.CommonConfig;
 import com.dog.vaultoptimise.lockdown.LockdownHandler;
 import com.dog.vaultoptimise.spawning.ExtremeModeSpawning;
@@ -14,17 +16,22 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -34,12 +41,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 @Mod.EventBusSubscriber
 public final class VaultOptimiseCommands {
 
     private static final int OPERATOR_PERMISSION_LEVEL = 2;
     private static final int TOP_ITEM_CHUNK_COUNT = 3;
+    private static final double AI_STATUS_LOOK_DISTANCE = 16.0D;
 
     private VaultOptimiseCommands() {
     }
@@ -69,7 +78,12 @@ public final class VaultOptimiseCommands {
                         .then(Commands.literal("mobinfo")
                                 .executes(VaultOptimiseCommands::showMobInfo))
                         .then(Commands.literal("extrememode")
-                                .executes(VaultOptimiseCommands::toggleExtremeMode))));
+                                .executes(VaultOptimiseCommands::toggleExtremeMode)))
+                .then(Commands.literal("ai")
+                        .then(Commands.literal("status")
+                                .executes(VaultOptimiseCommands::showLookedAtMobAiStatus)
+                                .then(Commands.argument("entity", EntityArgument.entity())
+                                        .executes(context -> showMobAiStatus(context.getSource(), EntityArgument.getEntity(context, "entity")))))));
     }
 
     private static int toggleLockdown(CommandContext<CommandSourceStack> context) {
@@ -112,8 +126,43 @@ public final class VaultOptimiseCommands {
     }
 
     private static int toggleExtremeMode(CommandContext<CommandSourceStack> context) {
-        boolean active = ExtremeModeSpawning.toggleActive();
+        if (!ExtremeModeSpawning.isStarted()) {
+            context.getSource().sendFailure(new TextComponent("Extreme mode is off in the config (extremeMode = false)."));
+            return 0;
+        }
+        boolean active = ExtremeModeSpawning.toggleActive(context.getSource().getServer());
         context.getSource().sendSuccess(new TextComponent("Extreme mode set to " + active), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private static int showLookedAtMobAiStatus(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        Vec3 eyePosition = player.getEyePosition();
+        Vec3 lookEnd = eyePosition.add(player.getViewVector(1.0F).scale(AI_STATUS_LOOK_DISTANCE));
+        AABB searchBox = player.getBoundingBox().expandTowards(player.getViewVector(1.0F).scale(AI_STATUS_LOOK_DISTANCE)).inflate(1.0D);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(player.getLevel(), player, eyePosition, lookEnd, searchBox,
+                entity -> entity instanceof PathfinderMob);
+        if (hit == null) {
+            context.getSource().sendFailure(new TextComponent("Look at a mob within " + (int) AI_STATUS_LOOK_DISTANCE + " blocks, or name one: /vaultoptimise ai status <entity>"));
+            return 0;
+        }
+        return showMobAiStatus(context.getSource(), hit.getEntity());
+    }
+
+    private static int showMobAiStatus(CommandSourceStack source, Entity entity) {
+        if (!(entity instanceof PathfinderMob mob)) {
+            source.sendFailure(new TextComponent(entity.getName().getString() + " is not a mob AI control manages."));
+            return 0;
+        }
+        Optional<String> exclusion = ExcludedEntityTypes.matchingEntry(mob.getType());
+        String spawnReason = MobAiData.spawnReason(mob);
+        source.sendSuccess(new TextComponent(mob.getName().getString() + " (" + EntityType.getKey(mob.getType()) + ")").withStyle(ChatFormatting.GOLD), false);
+        source.sendSuccess(new TextComponent("  AI control: " + (CommonConfig.VALUES.mobAiControl.get() ? "on" : "off in the config")), false);
+        source.sendSuccess(new TextComponent("  NoAI: " + mob.isNoAi() + (MobAiData.isSuppressed(mob) ? " (frozen by VaultOptimise)" : mob.isNoAi() ? " (set by something else, left alone)" : "")), false);
+        source.sendSuccess(new TextComponent("  Excluded: " + exclusion.map(entry -> "yes, by " + entry).orElse("no")), false);
+        source.sendSuccess(new TextComponent("  Player in activation range: " + MobAiControl.isPlayerNearby(mob)), false);
+        source.sendSuccess(new TextComponent("  iSpawner mob: " + MobAiData.isSpawnerMob(mob)), false);
+        source.sendSuccess(new TextComponent("  Spawn reason: " + (spawnReason.isEmpty() ? "none" : spawnReason)), false);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -141,12 +190,11 @@ public final class VaultOptimiseCommands {
         boolean isVault = level.dimension().location().getPath().toLowerCase(Locale.ROOT).contains("vault");
         for (Entity entity : level.getAllEntities()) {
             if (!(entity instanceof PathfinderMob mob)) continue;
-            CompoundTag persistentData = mob.getPersistentData();
-            if (!persistentData.contains(MobAiControl.SPAWN_REASON_KEY)) continue;
-            if (mob.isNoAi()) {
+            if (!mob.getPersistentData().contains(MobAiData.SPAWN_REASON_KEY)) continue;
+            if (MobAiData.isSuppressed(mob)) {
                 if (isVault) counts.vaultAiOff++;
                 else counts.otherAiOff++;
-            } else if (persistentData.contains(MobAiControl.SPAWNER_KEY)) {
+            } else if (MobAiData.isSpawnerMob(mob)) {
                 counts.spawnerMobs++;
             } else if (isVault) {
                 counts.vaultAiOn++;

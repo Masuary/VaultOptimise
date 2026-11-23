@@ -1,6 +1,7 @@
 package com.dog.vaultoptimise.mixin;
 
 import com.dog.vaultoptimise.ai.MobAiControl;
+import com.dog.vaultoptimise.ai.MobAiData;
 import iskallia.ispawner.world.spawner.SpawnerAction;
 import iskallia.ispawner.world.spawner.SpawnerContext;
 import net.minecraft.core.BlockPos;
@@ -26,7 +27,7 @@ public class SpawnerActionMixin {
     private void vaultOptimise$markSpawnerMob(Level world, ItemStack stack, SpawnerContext context, CallbackInfoReturnable<Boolean> cir,
                                               BlockState state, EntityType<?> type, BlockPos pos, Entity entity) {
         if (entity != null && !MobAiControl.isVaultDimension(entity.getLevel())) {
-            entity.getPersistentData().putBoolean(MobAiControl.SPAWNER_KEY, true);
+            entity.getPersistentData().putBoolean(MobAiData.SPAWNER_KEY, true);
         }
     }
 }

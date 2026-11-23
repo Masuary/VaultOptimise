@@ -24,8 +24,9 @@ import java.util.ArrayDeque;
 import java.util.Random;
 
 /**
- * Replaces vanilla's spare-time chunk saving in processUnloads: a changed chunk is saved once, chunkSaveDelay
- * seconds (plus up to 19 s of jitter) after it was first seen unsaved, at most chunksPerTick chunks per tick.
+ * With smoothChunkSaving on, replaces vanilla's spare-time chunk saving in processUnloads: a changed chunk is saved
+ * once, chunkSaveDelay seconds (plus up to 19 s of jitter) after it was first seen unsaved, at most chunksPerTick
+ * chunks per tick.
  */
 @Mixin(ChunkMap.class)
 public abstract class ChunkMapMixin {
@@ -58,7 +59,11 @@ public abstract class ChunkMapMixin {
             method = "processUnloads",
             at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap;values()Lit/unimi/dsi/fastutil/objects/ObjectCollection;", remap = false)
     )
-    private ObjectCollection<ChunkHolder> vaultOptimise$saveScheduledChunks(Long2ObjectLinkedOpenHashMap<ChunkHolder> ignoredVisibleChunks) {
+    private ObjectCollection<ChunkHolder> vaultOptimise$saveScheduledChunks(Long2ObjectLinkedOpenHashMap<ChunkHolder> visibleChunks) {
+        if (!CommonConfig.VALUES.smoothChunkSaving.get()) {
+            this.vaultOptimise$scheduledSaves.clear();
+            return visibleChunks.values();
+        }
         long currentGameTime = this.level.getGameTime();
         if (currentGameTime % vaultOptimise$SCHEDULE_INTERVAL_TICKS == 0L) {
             vaultOptimise$scheduleUnsavedChunks(currentGameTime);

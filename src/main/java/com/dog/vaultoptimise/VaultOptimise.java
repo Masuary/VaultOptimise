@@ -1,6 +1,8 @@
 package com.dog.vaultoptimise;
 
+import com.dog.vaultoptimise.ai.ExcludedEntityTypes;
 import com.dog.vaultoptimise.ai.MobAiControl;
+import com.dog.vaultoptimise.ai.SuppressedMobRelease;
 import com.dog.vaultoptimise.config.CommonConfig;
 import com.dog.vaultoptimise.crash.CrashAlerts;
 import com.dog.vaultoptimise.shutdown.PterodactylShutdown;
@@ -37,18 +39,25 @@ public class VaultOptimise {
         LOGGER.info("Loading Events!");
 
         CommonConfig.Values config = CommonConfig.VALUES;
-        if (CrashAlerts.isValidWebhookUrl(config.webhookUrl.get())) {
+        String webhookUrl = config.webhookUrl.get();
+        if (CrashAlerts.isValidWebhookUrl(webhookUrl)) {
             MinecraftForge.EVENT_BUS.register(CrashAlerts.class);
             LOGGER.info("Crash Detection started");
+        } else if (!webhookUrl.isBlank()) {
+            LOGGER.warn("Crash Detection is off: webhookURL is not a https://discord.com/api/webhooks/<id>/<token> URL");
         }
 
         if (config.mobAiControl.get()) {
             MinecraftForge.EVENT_BUS.register(MobAiControl.class);
+            ExcludedEntityTypes.warnAboutUnknownIds();
             LOGGER.info("Mob AI Control started");
+        } else {
+            MinecraftForge.EVENT_BUS.register(SuppressedMobRelease.class);
         }
 
         if (config.extremeMode.get()) {
             ExtremeModeSpawning.start();
+            MinecraftForge.EVENT_BUS.register(ExtremeModeSpawning.class);
             LOGGER.info("Extreme Mob Control started");
         }
 

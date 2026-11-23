@@ -3,7 +3,6 @@ package com.dog.vaultoptimise.config;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public final class CommonConfig {
@@ -22,6 +21,7 @@ public final class CommonConfig {
 
     public static final class Values {
 
+        public final ForgeConfigSpec.BooleanValue smoothChunkSaving;
         public final ForgeConfigSpec.IntValue chunkSaveDelaySeconds;
         public final ForgeConfigSpec.IntValue chunksPerTick;
         public final ForgeConfigSpec.BooleanValue debugLogging;
@@ -31,6 +31,7 @@ public final class CommonConfig {
         public final ForgeConfigSpec.DoubleValue activationHeight;
         public final ForgeConfigSpec.DoubleValue vaultActivationRadius;
         public final ForgeConfigSpec.DoubleValue undergroundCullYLevel;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> aiControlExcludedEntities;
         public final ForgeConfigSpec.BooleanValue extremeMode;
 
         public final ForgeConfigSpec.ConfigValue<String> webhookUrl;
@@ -43,12 +44,14 @@ public final class CommonConfig {
         public final ForgeConfigSpec.DoubleValue tpsVaultGuardThreshold;
 
         public final ForgeConfigSpec.BooleanValue vaultRaidEffect;
-        public final ForgeConfigSpec.ConfigValue<List<String>> exemptUsernames;
+        public final ForgeConfigSpec.BooleanValue lockdownEnabled;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> lockdownExemptUuids;
         public final ForgeConfigSpec.BooleanValue pteroKill;
 
         Values(ForgeConfigSpec.Builder builder) {
             builder.push("Smooth Saving");
-            builder.comment(" This feature staggers chunk saves over 5 minutes, saving 10+ per tick, ensuring smoother performance. This can not be disabled without uninstalling the mod.");
+            smoothChunkSaving = builder.comment(" Staggers chunk saves: a changed chunk is saved chunkSaveDelay seconds later, chunksPerTick at a time, and autosave and /save-all (without flush) skip chunks. False restores vanilla chunk saving.")
+                    .define("smoothChunkSaving", true);
             builder.comment("Delay before your chunk is saved to disk. Defaults to 5 minutes // 300 seconds");
             chunkSaveDelaySeconds = builder.defineInRange("chunkSaveDelay", 300, 100, 3600);
             builder.comment("Amount of chunks to be saved per tick. You can increment this, but 10 is recommended; 5 minutes have 6000 ticks, which can save 60,000 chunks.");
@@ -65,8 +68,10 @@ public final class CommonConfig {
                     .defineInRange("ActivationHeight", 10.0, 5.0, 500.0);
             vaultActivationRadius = builder.comment("Activation radius for mobs in the vault.")
                     .defineInRange("VaultActivationRadius", 96.0, 48.0, 500.0);
-            undergroundCullYLevel = builder.comment("Mobs spawning below this Y level without a nearby player will be cancelled. Set to -1 to disable.")
-                    .defineInRange("UndergroundCullYLevel", 40.0, -1.0, 320.0);
+            undergroundCullYLevel = builder.comment("Newly spawning mobs below this Y level without a nearby player are cancelled outside vaults. Mobs loaded from disk, tamed, named and persistent mobs are never culled. -1 disables it.")
+                    .defineInRange("UndergroundCullYLevel", -1.0, -1.0, 320.0);
+            aiControlExcludedEntities = builder.comment(" Entity type ids (namespace:path) or entity type tags (#namespace:path) that AI control never freezes or culls.")
+                    .defineList("aiControlExcludedEntities", List.of("taterzens:npc", "yungscavebiomes:sand_snapper"), ConfigEntryValidation::isEntityTypeOrTag);
             extremeMode = builder.comment(" This will DRASTICALLY improve your tps, at the cost of only allowing a wave of mobs to spawn at night time. This does not affect world generation mobs, or mob spawners.")
                     .define("extremeMode", false);
             builder.pop();
@@ -93,8 +98,10 @@ public final class CommonConfig {
 
             builder.push("Other");
             vaultRaidEffect = builder.comment(" Remove raid effects from users upon leaving the vault").define("VaultRaidEffect", false);
-            exemptUsernames = builder.comment(" List of users that will not be kicked during lockdown.")
-                    .define("ExemptUsernames", new ArrayList<>(List.of("Admin", "YourUsernameHere")));
+            lockdownEnabled = builder.comment(" Whether lockdown is on (set by /vaultoptimise lockdown, kept across restarts). Only operators (level 2+) and lockdownExemptUuids may join.")
+                    .define("lockdownEnabled", false);
+            lockdownExemptUuids = builder.comment(" Player UUIDs (with dashes) that may stay and join during lockdown in addition to operators.")
+                    .defineList("lockdownExemptUuids", List.of(), ConfigEntryValidation::isDashedUuid);
             pteroKill = builder.comment(" DEDICATED Pterodactyl only! Vault Hunter pterodactyl servers dont tend to fully shut down after the minecraft server does. This will make sure it does.").define("pteroKill", false);
             builder.pop();
         }

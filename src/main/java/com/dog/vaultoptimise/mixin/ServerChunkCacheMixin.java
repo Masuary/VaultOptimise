@@ -20,7 +20,7 @@ public class ServerChunkCacheMixin {
             target = "Lnet/minecraft/server/level/ServerChunkCache;runDistanceManagerUpdates()Z",
             shift = At.Shift.AFTER), cancellable = true)
     private void vaultOptimise$skipUnforcedChunkSave(boolean force, CallbackInfo ci) {
-        if (force) {
+        if (force || !CommonConfig.VALUES.smoothChunkSaving.get()) {
             return;
         }
         ci.cancel();
