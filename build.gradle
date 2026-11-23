@@ -21,6 +21,13 @@ apply plugin: 'org.spongepowered.mixin'
 apply plugin: 'net.minecraftforge.gradle'
 apply plugin: 'org.parchmentmc.librarian.forgegradle'
 
+def vaultJarPath = findProperty('vaultJarPath')
+def vaultJar = vaultJarPath ? file(vaultJarPath) : null
+if (vaultJar != null && (!vaultJar.isFile() || !(vaultJar.name ==~ /the_vault-.+\.jar/))) {
+    throw new GradleException("vaultJarPath must point at an existing the_vault-<version>.jar, got ${vaultJar}")
+}
+def vaultJarVersion = vaultJar == null ? null : vaultJar.name.substring('the_vault-'.length(), vaultJar.name.length() - '.jar'.length())
+
 group = mod_group_id
 version = mod_version
 
@@ -90,39 +97,32 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 repositories {
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url = 'https://cursemaven.com' }
-    maven { url = 'https://api.modrinth.com/maven' }
     mavenCentral()
+    if (vaultJar != null) {
+        flatDir { dirs vaultJar.parentFile }
+    }
 }
 
 dependencies {
-    // Specify the version of Minecraft to use.
-    // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
-    // The "userdev" classifier will be requested and setup by ForgeGradle.
-    // If the group id is "net.minecraft" and the artifact id is one of ["client", "server", "joined"],
-    // then special handling is done to allow a setup of a vanilla dependency without the use of an external repository.
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    implementation fg.deobf("curse.maven:vault-hunters-official-mod-458203:7867725")
+    // Vault Hunters Remastered is not on a public Maven: -PvaultJarPath=<the_vault-<version>.jar> links against a local
+    // build (e.g. 7209) instead of the CurseForge 3.21.2 file.
+    if (vaultJar != null) {
+        implementation fg.deobf("the_vault:the_vault:${vaultJarVersion}")
+    } else {
+        implementation fg.deobf("curse.maven:vault-hunters-official-mod-458203:7867725")
+    }
     implementation fg.deobf("curse.maven:curios-309927:4418032")
     implementation fg.deobf("curse.maven:ispawner-533792:5925639")
 
-
-    // Example mod dependency with JEI - using fg.deobf() ensures the dependency is remapped to your development mappings
-    // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
-    // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-common-api:${jei_version}")
-    // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-forge-api:${jei_version}")
-    // runtimeOnly fg.deobf("mezz.jei:jei-${mc_version}-forge:${jei_version}")
-
-    // Example mod dependency using a mod jar from ./libs with a flat dir repository
-    // This maps to ./libs/coolmod-${mc_version}-${coolmod_version}.jar
-    // The group id is ignored when searching -- in this case, it is "blank"
-    // implementation fg.deobf("blank:coolmod-${mc_version}:${coolmod_version}")
-
-    // For more info:
-    // http://www.gradle.org/docs/current/userguide/artifact_dependencies_tutorial.html
-    // http://www.gradle.org/docs/current/userguide/dependency_management.html
-
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

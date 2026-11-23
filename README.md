@@ -14,25 +14,19 @@ VaultOptimise staggers chunk saves instead of letting large batches save at once
 - Schedules saves over time instead of all at once.
 - Saves a configurable number of chunks per tick.
 - Helps reduce recurring autosave lag spikes.
+- Autosave and `/save-all` without `flush` skip chunks while it is on; `/save-all flush` and server stop save everything.
 
 Relevant config:
 
 ```toml
+smoothChunkSaving = true
 chunkSaveDelay = 300
 chunksPerTick = 10
 ```
 
-### Background Data Saving
+Set `smoothChunkSaving = false` for vanilla chunk saving (dirty chunks saved in spare tick time and at every autosave).
 
-Saved data files are written through Minecraft's IO pool instead of blocking the server thread directly.
-
-This targets heavy saved-data writes that can otherwise freeze the server during autosaves.
-
-### Player Data Save Handling
-
-VaultOptimise cancels repeated non-forced chunk save passes and saves player data separately in the background where possible.
-
-This helps reduce the cost of regular save cycles on busy servers.
+Player data and saved-data files (`world/data/*.dat`) are saved by vanilla, synchronously, at every autosave.
 
 ### Entity AI Control
 
@@ -46,6 +40,12 @@ Includes support for:
 - Underground mob culling below a configurable Y level.
 - Vault-specific activation radius.
 
+AI control only releases mobs it froze itself (it marks them with `vaultoptimise:ai_suppressed` in the mob's ForgeData). A mob that already had `NoAI` for another reason, such as a display mob or a set-piece NPC, stays frozen. Mobs saved by VaultOptimise 1.4.x are migrated when they load. When `MobAIControl` is turned off, the mobs it froze get their AI back as they load.
+
+Entity types and entity type tags in `aiControlExcludedEntities` are never frozen or culled. `/vaultoptimise ai status` shows, for the mob you look at (or a named entity), whether it is frozen, by whom, and why.
+
+The underground cull only removes freshly spawning mobs: mobs loaded from disk, tamed, named and persistent mobs are never culled. It is off by default.
+
 Relevant config:
 
 ```toml
@@ -53,14 +53,15 @@ MobAIControl = true
 ActivationRadius = 48.0
 ActivationHeight = 10.0
 VaultActivationRadius = 96.0
-UndergroundCullYLevel = 40.0
+UndergroundCullYLevel = -1.0
+aiControlExcludedEntities = ["taterzens:npc", "yungscavebiomes:sand_snapper"]
 ```
 
 ### Extreme Mob Control
 
-For larger servers, VaultOptimise can limit natural mob spawning to short nighttime waves.
+For larger servers, VaultOptimise can limit natural mob spawning to a 5-second wave at the start of each night.
 
-This is intended for servers where constant natural mob spawning is a major MSPT cost.
+This is intended for servers where constant natural mob spawning is a major MSPT cost. It runs from the server tick, and the `doMobSpawning` value it found is restored when it is switched off with `/vaultoptimise lag extrememode` and when the server stops.
 
 Relevant config:
 
@@ -123,7 +124,7 @@ Temporarily paused opening new vaults: server TPS is 15.80 below the 16.00 limit
 
 ### Server Lockdown
 
-Lockdown kicks non-exempt players and blocks new logins until disabled.
+Lockdown kicks non-exempt players and refuses new logins until disabled. Refused players are turned away at the login check, before any player data is loaded. Operators (permission level 2 or higher) and the players in `lockdownExemptUuids` are exempt. The lockdown state is kept in the config, so it survives a restart.
 
 Command:
 
@@ -134,12 +135,13 @@ Command:
 Relevant config:
 
 ```toml
-ExemptUsernames = ["Admin", "YourUsernameHere"]
+lockdownEnabled = false
+lockdownExemptUuids = ["069a79f4-44e9-4726-a5be-fca90e38aaf5"]
 ```
 
 ### Crash Detection
 
-VaultOptimise can send crash alerts and the latest crash report to a Discord webhook.
+VaultOptimise can send crash alerts and the latest crash report to a Discord webhook. It is off by default (empty `webhookURL`); a non-empty URL that is not a Discord webhook URL logs a warning at start.
 
 Relevant config:
 
@@ -183,13 +185,15 @@ VaultRaidEffect = false
 /vaultoptimise lag iteminfo
 /vaultoptimise lag mobinfo
 /vaultoptimise lag extrememode
+/vaultoptimise ai status [entity]
 ```
 
 Command notes:
 
-- `lag iteminfo` reports item entity counts and top item-heavy chunks.
-- `lag mobinfo` reports AI-on and AI-off mob counts.
-- `lag extrememode` toggles the runtime extreme-mode flag after the feature has been started from config.
+- `lag iteminfo` reports item entity counts and top item-heavy chunks in the overworld (players only).
+- `lag mobinfo` reports mobs with AI on, mobs frozen by AI control, and iSpawner mobs.
+- `lag extrememode` toggles extreme mode after it has been started from config.
+- `ai status` describes the mob you look at (within 16 blocks), or the named entity, for AI control.
 
 ## Player FAQ: Vault TPS Guard
 
