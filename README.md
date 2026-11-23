@@ -1,32 +1,14 @@
 # VaultOptimise
 
-VaultOptimise is a server-side Forge mod for Vault Hunters servers. It focuses on reducing save spikes, controlling expensive mob AI, and giving admins safer ways to pause vault starts when the server is under load.
+VaultOptimise is a server-side Forge mod for Vault Hunters servers. It focuses on controlling expensive mob AI and giving admins safer ways to pause vault starts when the server is under load.
 
 It has been tested on large Vault Hunters and Wold's Vaults servers, including heavily modified packs with hundreds of mods.
 
 ## Main Features
 
-### Smooth Chunk Saving
+### Saving
 
-VaultOptimise staggers chunk saves instead of letting large batches save at once.
-
-- Tracks chunks that need saving.
-- Schedules saves over time instead of all at once.
-- Saves a configurable number of chunks per tick.
-- Helps reduce recurring autosave lag spikes.
-- Autosave and `/save-all` without `flush` skip chunks while it is on; `/save-all flush` and server stop save everything.
-
-Relevant config:
-
-```toml
-smoothChunkSaving = true
-chunkSaveDelay = 300
-chunksPerTick = 10
-```
-
-Set `smoothChunkSaving = false` for vanilla chunk saving (dirty chunks saved in spare tick time and at every autosave).
-
-Player data and saved-data files (`world/data/*.dat`) are saved by vanilla, synchronously, at every autosave.
+VaultOptimise leaves all saving to vanilla. Earlier versions deferred chunk saves by five minutes and saved player and data files on a background thread; 1.5.0 removed both, because they let block data fall minutes behind player data and could leave torn files after a crash. Measured on VH Remastered 4.0.1, vanilla already writes changed chunks a few at a time in spare tick time, so autosave costs the same either way.
 
 ### Entity AI Control
 

@@ -21,11 +21,6 @@ public final class CommonConfig {
 
     public static final class Values {
 
-        public final ForgeConfigSpec.BooleanValue smoothChunkSaving;
-        public final ForgeConfigSpec.IntValue chunkSaveDelaySeconds;
-        public final ForgeConfigSpec.IntValue chunksPerTick;
-        public final ForgeConfigSpec.BooleanValue debugLogging;
-
         public final ForgeConfigSpec.BooleanValue mobAiControl;
         public final ForgeConfigSpec.DoubleValue activationRadius;
         public final ForgeConfigSpec.DoubleValue activationHeight;
@@ -49,17 +44,6 @@ public final class CommonConfig {
         public final ForgeConfigSpec.BooleanValue pteroKill;
 
         Values(ForgeConfigSpec.Builder builder) {
-            builder.push("Smooth Saving");
-            smoothChunkSaving = builder.comment(" Staggers chunk saves: a changed chunk is saved chunkSaveDelay seconds later, chunksPerTick at a time, and autosave and /save-all (without flush) skip chunks. False restores vanilla chunk saving.")
-                    .define("smoothChunkSaving", true);
-            builder.comment("Delay before your chunk is saved to disk. Defaults to 5 minutes // 300 seconds");
-            chunkSaveDelaySeconds = builder.defineInRange("chunkSaveDelay", 300, 100, 3600);
-            builder.comment("Amount of chunks to be saved per tick. You can increment this, but 10 is recommended; 5 minutes have 6000 ticks, which can save 60,000 chunks.");
-            chunksPerTick = builder.defineInRange("chunksPerTick", 10, 5, 100);
-            builder.comment("Enables debug logging. Intended for testing purposes, this will spam your console. Hard.");
-            debugLogging = builder.define("debugLogging", false);
-            builder.pop();
-
             builder.push("AI Control");
             mobAiControl = builder.comment(" Mob AI will be controlled to reduce entity lag.").define("MobAIControl", true);
             activationRadius = builder.comment("Distance that a player has to be before the AI is turned on (X and Z)")

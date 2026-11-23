@@ -5,12 +5,9 @@
   "compatibilityLevel": "JAVA_8",
   "refmap": "vaultoptimise.refmap.json",
   "mixins": [
-    "ChunkAccessMixin",
-    "ChunkMapMixin",
     "PlayerListMixin",
     "VaultPortalBlockMixin",
     "VaultCrystalItemMixin",
-    "ServerChunkCacheMixin",
     "SpawnerActionMixin"
   ],
   "client": [
