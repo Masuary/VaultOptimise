@@ -105,15 +105,14 @@ repositories {
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    // Vault Hunters Remastered is not on a public Maven: -PvaultJarPath=<the_vault-<version>.jar> links against a local
-    // build (e.g. 7209) instead of the CurseForge 3.21.2 file.
+    // Default to Vault Hunters Remastered 4.0.2 (7275); pass -PvaultJarPath=<the_vault-<version>.jar> to override locally.
     if (vaultJar != null) {
         implementation fg.deobf("the_vault:the_vault:${vaultJarVersion}")
     } else {
-        implementation fg.deobf("curse.maven:vault-hunters-official-mod-458203:7867725")
+        implementation fg.deobf("curse.maven:vault-hunters-official-mod-458203:10172715")
     }
     implementation fg.deobf("curse.maven:curios-309927:4418032")
-    implementation fg.deobf("curse.maven:ispawner-533792:5925639")
+    compileOnly fg.deobf("curse.maven:ispawner-533792:5925639")
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 

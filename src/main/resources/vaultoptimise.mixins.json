@@ -2,13 +2,15 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.dog.vaultoptimise.mixin",
+  "plugin": "com.dog.vaultoptimise.mixin.VaultOptimiseMixinPlugin",
   "compatibilityLevel": "JAVA_8",
   "refmap": "vaultoptimise.refmap.json",
   "mixins": [
     "PlayerListMixin",
     "VaultPortalBlockMixin",
     "VaultCrystalItemMixin",
-    "SpawnerActionMixin"
+    "SpawnerActionMixin",
+    "SurvivalSpawnerTileEntityMixin"
   ],
   "client": [
   ],
